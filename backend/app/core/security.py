@@ -31,15 +31,28 @@ DUMMY_HASH = hash_password("not-a-real-password")
 
 
 # --------------------------------------------------------------------- JWT
-def create_access_token(subject: str, role: str = "admin") -> str:
+def create_access_token(
+    subject: str, role: str = "admin", expires_minutes: int | None = None, extra: dict | None = None
+) -> str:
     now = datetime.now(timezone.utc)
+    minutes = settings.jwt_expire_minutes if expires_minutes is None else expires_minutes
     payload = {
+        **(extra or {}),
         "sub": subject,
         "role": role,
         "iat": now,
-        "exp": now + timedelta(minutes=settings.jwt_expire_minutes),
+        "exp": now + timedelta(minutes=minutes),
     }
     return jwt.encode(payload, settings.jwt_secret, algorithm=JWT_ALGORITHM)
+
+
+def create_student_token(student_id: str, certificate_ids: list[str]) -> str:
+    """Short-lived token that lets ONE student download ONLY the certificates they proved access to.
+    Role 'student' is rejected by every administrator endpoint."""
+    return create_access_token(
+        student_id, role="student", expires_minutes=settings.student_token_minutes,
+        extra={"certs": certificate_ids},
+    )
 
 
 def decode_access_token(token: str) -> dict:

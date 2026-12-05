@@ -64,6 +64,7 @@ def mutations(pkg):
         "department": with_("department", "Mechanical Engineering"),
         "institution_name": with_("institution_name", "Other University"),
         "graduation_year": with_("graduation_year", pkg["graduation_year"] + 1),
+        "percentage": with_("percentage", "99.99"),
         "student_id": with_("student_id", pkg["student_id"] + "9"),
         "certificate_id": with_("certificate_id", pkg["certificate_id"] + "-X"),
     }
@@ -113,6 +114,7 @@ def main():
             "degree": "B.Tech",
             "department": "Computer Science and Engineering",
             "graduation_year": 2026,
+            "percentage": "85.50",
         }
         res, ms = timed(lambda: call(args.base, "POST", "/certificates", payload, token))
         packages.append(res["package"])

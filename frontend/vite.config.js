@@ -1,29 +1,22 @@
-
-import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
+import { defineConfig } from "vite";
 
-const apiProxy = {
-  "/api": {
-    target: "http://127.0.0.1:8000",
-    changeOrigin: true,
+// Settings shared by "npm run dev" and "npm run preview".
+// host: true      -> listen on the network, so a phone on the same Wi-Fi can open the site
+// allowedHosts    -> accept any host name, e.g. a Cloudflare tunnel address (Vite refuses
+//                    unknown host names otherwise: "Blocked request. This host is not allowed")
+// The /api proxy means ONE tunnel or ONE address for port 5173 serves both site and API.
+const shared = {
+  host: true,
+  port: 5173,
+  allowedHosts: true,
+  proxy: {
+    "/api": { target: "http://127.0.0.1:8000", changeOrigin: true },
   },
 };
 
 export default defineConfig({
   plugins: [react()],
-  server: {
-    port: 5173,
-    proxy: apiProxy,
-  },
-  preview: {
-    host: "0.0.0.0",
-    port: 4173,
-    strictPort: true,
-    allowedHosts: [
-  "vol-spectrum-character-electronics.trycloudflare.com",
-  "specific-molecular-superior-auto.trycloudflare.com",
-  "screenshot-cosmetic-advantage-bridal.trycloudflare.com"
-    ],
-    proxy: apiProxy,
-  },
+  server: shared,
+  preview: { ...shared, port: 4173 },
 });

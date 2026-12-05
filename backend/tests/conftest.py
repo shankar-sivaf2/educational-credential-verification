@@ -1,4 +1,3 @@
-
 """Shared test fixtures. Tests use an in-memory SQLite database, never your real one."""
 import os
 
@@ -29,23 +28,13 @@ ADMIN_PASS = "TestPass@123"
 @pytest.fixture()
 def session_factory():
     engine = create_engine(
-        "sqlite://",
-        connect_args={"check_same_thread": False},
-        poolclass=StaticPool,
+        "sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool
     )
     Base.metadata.create_all(engine)
-
-    factory = sessionmaker(
-        bind=engine,
-        autoflush=False,
-        expire_on_commit=False,
-    )
-
+    factory = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
     with factory() as db:
         ensure_admin(db, ADMIN_USER, ADMIN_PASS)
-
     yield factory
-
     engine.dispose()
 
 
@@ -59,7 +48,6 @@ def chain():
 def app(session_factory, chain):
     login_limiter.clear()
     student_limiter.clear()
-
     application = create_app()
 
     def override_get_db():
@@ -71,7 +59,6 @@ def app(session_factory, chain):
 
     application.dependency_overrides[get_db] = override_get_db
     application.dependency_overrides[get_chain] = lambda: chain
-
     return application
 
 
@@ -83,19 +70,9 @@ def client(app):
 
 @pytest.fixture()
 def auth_headers(client):
-    resp = client.post(
-        "/api/auth/login",
-        json={
-            "username": ADMIN_USER,
-            "password": ADMIN_PASS,
-        },
-    )
-
+    resp = client.post("/api/auth/login", json={"username": ADMIN_USER, "password": ADMIN_PASS})
     assert resp.status_code == 200, resp.text
-
-    return {
-        "Authorization": f"Bearer {resp.json()['access_token']}"
-    }
+    return {"Authorization": f"Bearer {resp.json()['access_token']}"}
 
 
 @pytest.fixture()
@@ -108,4 +85,5 @@ def sample_payload():
         "degree": "B.Tech",
         "department": "Computer Science and Engineering",
         "graduation_year": 2026,
+        "percentage": "85.50",
     }

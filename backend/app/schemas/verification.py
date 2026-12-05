@@ -24,8 +24,20 @@ class VerificationChecks(BaseModel):
     not_revoked: Optional[bool] = None
 
 
+class VerificationDetails(BaseModel):
+    """Certificate facts shown on the result page. Only filled for VALID and REVOKED results."""
+
+    institution_name: str
+    degree: str
+    department: str
+    graduation_year: int
+    student_name: Optional[str] = None  # masked, full or absent, see PUBLIC_NAME_MODE
+    percentage: Optional[str] = None
+
+
 class VerificationResult(BaseModel):
     status: VerificationStatus
+    label: str  # VALID | ALTERED / INVALID | REVOKED | NOT FOUND | UNABLE TO VERIFY | INVALID
     valid: bool
     message: str
     note: str
@@ -34,6 +46,8 @@ class VerificationResult(BaseModel):
     issuer: Optional[str] = None
     registered_at: Optional[str] = None
     verified_at: str
+    details: Optional[VerificationDetails] = None
+    basis: str = "submitted_data"  # submitted_data (file/JSON) or institution_record (by ID / QR)
 
 
 class StatusLookupResult(BaseModel):
@@ -59,3 +73,5 @@ class StudentRecord(BaseModel):
 
 class StudentRecordsResponse(BaseModel):
     records: list[StudentRecord]
+    access_token: str  # short-lived; lets this student download their own PDFs
+    expires_in_minutes: int

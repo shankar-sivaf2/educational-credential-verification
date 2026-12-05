@@ -1,6 +1,5 @@
 """Certificate business logic (kept out of the API files on purpose)."""
 from typing import Optional
-from urllib.parse import quote
 
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
@@ -14,7 +13,7 @@ from app.blockchain.contract_service import (
 from app.core.config import settings
 from app.core.database import utcnow
 from app.core.security import generate_access_code, hash_access_code, verify_access_code
-from app.crypto.canonical import SCHEMA_VERSION
+from app.crypto.canonical import SCHEMA_VERSION, normalize_percentage
 from app.crypto.hashing import (
     certificate_key,
     commitments_equal,
@@ -24,7 +23,9 @@ from app.crypto.hashing import (
 from app.models.certificate import Certificate, CertificateStatus
 from app.schemas.certificate import CertificateCreate
 from app.services import audit_service
+from app.services.package_builder import build_package  # noqa: F401  (re-exported)
 from app.utils.exceptions import AppError
+from app.utils.links import verify_url_for
 
 NODE_DOWN_MESSAGE = (
     "The blockchain node is not reachable, so the certificate was NOT registered. "
@@ -32,23 +33,8 @@ NODE_DOWN_MESSAGE = (
 )
 
 
-def build_package(row: Certificate) -> dict:
-    """The certificate file given to the student (includes the private salt)."""
-    return {
-        "schema": SCHEMA_VERSION,
-        "certificate_id": row.certificate_id,
-        "student_name": row.student_name,
-        "student_id": row.student_id,
-        "institution_name": row.institution_name,
-        "degree": row.degree,
-        "department": row.department,
-        "graduation_year": row.graduation_year,
-        "salt": row.salt,
-    }
-
-
 def verify_url(certificate_id: str) -> str:
-    return f"{settings.frontend_origin}/verify?cert={quote(certificate_id, safe='')}"
+    return verify_url_for(certificate_id)
 
 
 def _mark_registered(db: Session, row: Certificate, tx_hash: Optional[str], issuer: str) -> None:
@@ -76,6 +62,8 @@ def issue_certificate(
     Returns (row, plaintext_access_code); the access code is shown once.
     """
     fields = data.model_dump()
+    fields["percentage"] = normalize_percentage(fields["percentage"])  # "85.50"
+    schema = SCHEMA_VERSION
     cert_id = fields["certificate_id"]
     key = certificate_key(cert_id)
 
@@ -96,7 +84,7 @@ def issue_certificate(
     reconcile = False
     if onchain.exists:
         same_data = existing is not None and commitments_equal(
-            compute_commitment(fields, existing.salt), onchain.commitment
+            compute_commitment(fields, existing.salt, schema), onchain.commitment
         )
         if same_data:
             salt = existing.salt  # recover a half-finished earlier issuance
@@ -112,7 +100,8 @@ def issue_certificate(
     for name, value in fields.items():
         setattr(row, name, value)
     row.salt = salt
-    row.commitment = compute_commitment(fields, salt)
+    row.schema_version = schema
+    row.commitment = compute_commitment(fields, salt, schema)
     row.chain_key = key
     row.access_code_hash = hash_access_code(access_code)
     row.status = CertificateStatus.PENDING
@@ -183,6 +172,15 @@ def get_certificate(db: Session, certificate_id: str) -> Certificate:
     return row
 
 
+def find_public_record(db: Session, certificate_id: str) -> Optional[Certificate]:
+    """The institution's record for a public lookup. Only confirmed certificates count:
+    a PENDING or FAILED row was never successfully registered, so it is treated as absent."""
+    row = db.scalar(select(Certificate).where(Certificate.certificate_id == certificate_id))
+    if row is None or row.status not in (CertificateStatus.REGISTERED, CertificateStatus.REVOKED):
+        return None
+    return row
+
+
 def list_certificates(
     db: Session, status: Optional[str] = None, limit: int = 50, offset: int = 0
 ) -> tuple[list[Certificate], int]:
@@ -194,6 +192,8 @@ def list_certificates(
     total = db.scalar(count_query) or 0
     items = db.scalars(query.order_by(Certificate.id.desc()).limit(limit).offset(offset)).all()
     return list(items), total
+
+
 def student_records(db: Session, student_id: str, access_code: str) -> list[Certificate]:
     """Certificates of this student whose access code matches (REGISTERED or REVOKED only)."""
     rows = db.scalars(

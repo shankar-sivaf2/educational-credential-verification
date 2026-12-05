@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import StatusBadge from "../components/StatusBadge";
 import { useCertificates } from "../hooks/useCertificates";
 import { downloadFile, errorMessage } from "../services/api";
+import { copyText } from "../services/clipboard";
 import * as certificateService from "../services/certificateService";
 import { formatDate } from "../services/format";
 
@@ -13,6 +14,7 @@ export default function AdminDashboard() {
   const [filter, setFilter] = useState("ALL");
   const [busyId, setBusyId] = useState("");
   const [actionError, setActionError] = useState("");
+  const [notice, setNotice] = useState("");
 
   const counts = useMemo(() => {
     const c = { REGISTERED: 0, REVOKED: 0, FAILED: 0, PENDING: 0 };
@@ -39,6 +41,21 @@ export default function AdminDashboard() {
     } finally {
       setBusyId("");
     }
+  }
+
+  async function handlePdf(cert) {
+    setActionError("");
+    try {
+      const blob = await certificateService.downloadPdf(cert.certificate_id);
+      downloadFile(blob, `certificate-${cert.certificate_id.replace(/[^A-Za-z0-9_-]/g, "_")}.pdf`, "application/pdf");
+    } catch (err) {
+      setActionError(errorMessage(err));
+    }
+  }
+
+  async function handleCopy(cert) {
+    const ok = await copyText(cert.verify_url);
+    setNotice(ok ? `Verification link for ${cert.certificate_id} copied.` : "Could not copy. Select the link manually.");
   }
 
   async function handleQr(cert) {
@@ -72,6 +89,7 @@ export default function AdminDashboard() {
 
       {error && <div className="alert alert-bad" role="alert">{error}</div>}
       {actionError && <div className="alert alert-bad" role="alert">{actionError}</div>}
+      {notice && <div className="alert alert-ok" role="status">{notice}</div>}
 
       <div className="card">
         <div className="table-head">
@@ -99,6 +117,7 @@ export default function AdminDashboard() {
                   <th>Student</th>
                   <th>Degree</th>
                   <th>Year</th>
+                  <th>Percentage</th>
                   <th>Status</th>
                   <th>Registered</th>
                   <th aria-label="Actions" />
@@ -111,17 +130,28 @@ export default function AdminDashboard() {
                     <td>{cert.student_name}</td>
                     <td>{cert.degree}</td>
                     <td>{cert.graduation_year}</td>
+                    <td>{cert.percentage ? `${cert.percentage}%` : "-"}</td>
                     <td>
                       <StatusBadge status={cert.status} />
                       {cert.failure_reason && <div className="muted small">{cert.failure_reason}</div>}
                     </td>
                     <td>{formatDate(cert.registered_at)}</td>
                     <td className="actions">
-                      {cert.status === "REGISTERED" && (
+                      {(cert.status === "REGISTERED" || cert.status === "REVOKED") && (
                         <>
+                          <button type="button" className="btn btn-ghost btn-sm" onClick={() => handlePdf(cert)}>
+                            PDF
+                          </button>
                           <button type="button" className="btn btn-ghost btn-sm" onClick={() => handleQr(cert)}>
                             QR
                           </button>
+                          <button type="button" className="btn btn-ghost btn-sm" onClick={() => handleCopy(cert)}>
+                            Copy link
+                          </button>
+                        </>
+                      )}
+                      {cert.status === "REGISTERED" && (
+                        <>
                           <button
                             type="button"
                             className="btn btn-danger btn-sm"

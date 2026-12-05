@@ -32,7 +32,20 @@ class Settings(BaseSettings):
     contract_address: str = ""  # if empty, deployment.json written by deploy.js is used
     issuer_private_key: str = ""  # local Hardhat test key only; never a real wallet key
 
-    frontend_origin: str = "http://localhost:5173"
+    frontend_origin: str = "http://localhost:5173"  # allowed browser origin (CORS)
+    # The address printed in QR codes, PDFs and shareable links. It must be reachable from the
+    # device that scans it (a phone, an employer's computer), so it is separate from the CORS
+    # setting above. Example: https://credentials.example.edu. Empty = use FRONTEND_ORIGIN.
+    public_base_url: str = ""
+
+    student_token_minutes: int = 15  # how long a student's download session lasts
+    institution_logo_path: str = ""  # optional PNG/JPG shown on the PDF
+
+    # What a PUBLIC lookup by certificate ID may reveal. Certificate IDs can be guessed, so the
+    # safe defaults show little. (A person who uploads the certificate file already holds all
+    # of its data, so uploads are not limited by these settings.)
+    public_name_mode: str = "masked"        # masked | full | hidden
+    public_show_percentage: bool = False
 
     def resolved_contract_address(self) -> str:
         if self.contract_address.strip():

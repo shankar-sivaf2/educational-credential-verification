@@ -18,10 +18,19 @@ export async function revoke(certificateId) {
 }
 
 export async function downloadQr(certificateId) {
-  const { data } = await api.get(`/certificates/${encodeURIComponent(certificateId)}/qr.png`, {
+  const { data } = await api.get("/certificates/qr.png", {
+    params: { certificate_id: certificateId },
     responseType: "blob",
   });
   return data; // Blob (PNG)
+}
+
+export async function downloadPdf(certificateId) {
+  const { data } = await api.get("/certificates/pdf", {
+    params: { certificate_id: certificateId },
+    responseType: "blob",
+  });
+  return data; // Blob (PDF)
 }
 
 export async function auditLog({ eventType, limit = 25, offset = 0 } = {}) {

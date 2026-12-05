@@ -13,7 +13,7 @@ import hmac
 import secrets
 from typing import Any, Mapping
 
-from app.crypto.canonical import canonical_bytes, normalize_text
+from app.crypto.canonical import LEGACY_SCHEMA, canonical_bytes, normalize_text
 
 COMMITMENT_DOMAIN = b"ECV/credential-commitment/v1\x00"
 KEY_DOMAIN = b"ECV/certificate-key/v1\x00"
@@ -23,8 +23,9 @@ def generate_salt() -> str:
     return secrets.token_hex(32)
 
 
-def compute_commitment(data: Mapping[str, Any], salt: str) -> str:
-    digest = hashlib.sha256(COMMITMENT_DOMAIN + canonical_bytes(data, salt)).hexdigest()
+def compute_commitment(data: Mapping[str, Any], salt: str, schema: str = LEGACY_SCHEMA) -> str:
+    """`schema` must be the certificate's own schema version (see canonical.py)."""
+    digest = hashlib.sha256(COMMITMENT_DOMAIN + canonical_bytes(data, salt, schema)).hexdigest()
     return "0x" + digest
 
 

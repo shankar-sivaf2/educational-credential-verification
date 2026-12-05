@@ -4,7 +4,7 @@ import { QRCodeSVG } from "qrcode.react";
 export default function QRCodeView({ url, size = 150 }) {
   return (
     <figure className="qr">
-      <QRCodeSVG value={url} size={size} marginSize={2} />
+      <QRCodeSVG value={url} size={size} marginSize={4} />
       <figcaption>Scan to check this certificate's status</figcaption>
     </figure>
   );

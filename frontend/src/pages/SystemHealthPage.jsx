@@ -1,3 +1,4 @@
+import LocalLinkWarning from "../components/LocalLinkWarning";
 import StatusBadge from "../components/StatusBadge";
 import { useHealth } from "../hooks/useHealth";
 
@@ -40,6 +41,15 @@ export default function SystemHealthPage() {
               <StatusBadge status={data.database.connected ? "REGISTERED" : "FAILED"} />{" "}
               Database {data.database.connected ? "connected" : "not reachable"}
             </p>
+          </div>
+
+          <div className="card">
+            <h2>Verification links and QR codes</h2>
+            <p className="mono">{data.verification_link?.base_url}</p>
+            <LocalLinkWarning url={data.verification_link?.base_url} />
+            {data.verification_link && !data.verification_link.only_works_on_this_computer && (
+              <p className="muted small">QR codes and shared links use this address. Make sure it opens from a phone.</p>
+            )}
           </div>
 
           <div className="card">

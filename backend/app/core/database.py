@@ -2,7 +2,7 @@
 from datetime import datetime, timezone
 from pathlib import Path
 
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, inspect, text
 from sqlalchemy.orm import DeclarativeBase, sessionmaker
 
 from app.core.config import BACKEND_DIR, settings
@@ -54,3 +54,29 @@ def init_db() -> None:
     from app import models  # noqa: F401  (registers the tables)
 
     Base.metadata.create_all(bind=engine)
+    upgrade_schema(engine)
+
+
+def upgrade_schema(bind) -> None:
+    """Backward-compatible upgrade for databases created before percentage existed.
+
+    create_all() never alters an existing table, so missing columns are added here.
+    Existing rows keep working: they get schema_version 'ecv-cert/1' and no percentage,
+    which means their stored commitments still verify exactly as before.
+    """
+    inspector = inspect(bind)
+    if not inspector.has_table("certificates"):
+        return
+    existing = {col["name"] for col in inspector.get_columns("certificates")}
+    statements = []
+    if "percentage" not in existing:
+        statements.append("ALTER TABLE certificates ADD COLUMN percentage VARCHAR(6)")
+    if "schema_version" not in existing:
+        statements.append(
+            "ALTER TABLE certificates ADD COLUMN schema_version VARCHAR(16) "
+            "NOT NULL DEFAULT 'ecv-cert/1'"
+        )
+    if statements:
+        with bind.begin() as conn:
+            for statement in statements:
+                conn.execute(text(statement))

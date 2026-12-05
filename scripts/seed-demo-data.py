@@ -45,6 +45,7 @@ def main():
             "degree": "B.Tech",
             "department": DEPARTMENTS[i % len(DEPARTMENTS)],
             "graduation_year": 2026,
+            "percentage": f"{random.uniform(55, 98):.2f}",
         }
         try:
             res = call(args.base, "POST", "/certificates", payload, token)

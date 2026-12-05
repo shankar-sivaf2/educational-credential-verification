@@ -37,3 +37,18 @@ def get_current_admin(
     if user is None:
         raise AppError(401, "INVALID_TOKEN", "Account no longer exists.")
     return user
+
+
+def get_current_student(
+    credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
+) -> dict:
+    """A student session obtained with Student ID + access code. Returns the token claims."""
+    if credentials is None:
+        raise AppError(401, "NOT_AUTHENTICATED", "Enter your student ID and access code first.")
+    try:
+        payload = decode_access_token(credentials.credentials)
+    except jwt.PyJWTError:
+        raise AppError(401, "INVALID_TOKEN", "Your session has expired. Enter your access code again.")
+    if payload.get("role") != "student":
+        raise AppError(403, "FORBIDDEN", "A student session is required.")
+    return payload

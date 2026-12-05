@@ -4,7 +4,7 @@ import * as certificateService from "../services/certificateService";
 import { formatDate } from "../services/format";
 
 const PAGE_SIZE = 25;
-const EVENT_TYPES = ["", "ISSUE", "REVOKE", "VERIFY", "STATUS_LOOKUP", "STUDENT_ACCESS", "LOGIN"];
+const EVENT_TYPES = ["", "ISSUE", "REVOKE", "VERIFY", "STATUS_LOOKUP", "STUDENT_ACCESS", "PDF_DOWNLOAD", "LOGIN"];
 
 export default function AuditHistoryPage() {
   const [eventType, setEventType] = useState("");

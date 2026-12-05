@@ -8,6 +8,7 @@ const EMPTY = {
   degree: "",
   department: "",
   graduation_year: "",
+  percentage: "",
 };
 
 // Synthetic demo data only. Never type real student data into a demo system.
@@ -21,6 +22,7 @@ function sampleData() {
     degree: "B.Tech",
     department: "Computer Science and Engineering",
     graduation_year: "2026",
+    percentage: String((60 + Math.random() * 38).toFixed(2)),
   };
 }
 
@@ -33,7 +35,11 @@ export default function CertificateForm({ onSubmit, submitting, error }) {
 
   function handleSubmit(event) {
     event.preventDefault();
-    onSubmit({ ...form, graduation_year: Number(form.graduation_year) });
+    onSubmit({
+      ...form,
+      graduation_year: Number(form.graduation_year),
+      percentage: form.percentage.trim(), // sent as text so 85.50 stays exactly 85.50
+    });
   }
 
   return (
@@ -103,6 +109,23 @@ export default function CertificateForm({ onSubmit, submitting, error }) {
           onChange={update}
           required
         />
+      </label>
+
+      <label>
+        Percentage obtained (%)
+        <input
+          name="percentage"
+          type="number"
+          inputMode="decimal"
+          min="0"
+          max="100"
+          step="0.01"
+          value={form.percentage}
+          onChange={update}
+          required
+          placeholder="85.50"
+        />
+        <span className="muted small">0 to 100, up to two decimal places. It is protected by the certificate's hash.</span>
       </label>
 
       {error && <div className="alert alert-bad" role="alert">{error}</div>}

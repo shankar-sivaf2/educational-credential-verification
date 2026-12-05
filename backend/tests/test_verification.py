@@ -46,6 +46,7 @@ def test_modified_certificate_is_rejected(client, auth_headers, sample_payload):
         "degree": "PhD",
         "department": "Law",
         "graduation_year": 2020,
+        "percentage": "99.99",
     }
     for field, new_value in tampered_values.items():
         body = verify(client, {**package, field: new_value}).json()
@@ -228,7 +229,7 @@ def test_student_sees_own_certificate_and_it_verifies(client, auth_headers, samp
     assert len(records) == 1
     assert records[0]["certificate"]["certificate_id"] == "CERT-2026-0001"
     assert records[0]["certificate"]["status"] == "REGISTERED"
-    assert records[0]["verify_url"].endswith("/verify?cert=CERT-2026-0001")
+    assert records[0]["verify_url"].endswith("/verify?certificate_id=CERT-2026-0001")
     assert "access_code_hash" not in json.dumps(resp.json())
 
     # the package the student received verifies as authentic

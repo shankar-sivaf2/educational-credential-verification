@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 from app.api.deps import get_chain
 from app.blockchain.contract_service import ChainClient
 from app.core.database import get_db
+from app.utils.links import base_url_is_local, public_base_url
 
 router = APIRouter(tags=["health"])
 
@@ -24,4 +25,9 @@ def health(db: Session = Depends(get_db), chain: ChainClient = Depends(get_chain
         "service": "backend",
         "database": {"connected": database_ok},
         "blockchain": blockchain,
+        "verification_link": {
+            "base_url": public_base_url(),
+            # True means QR codes point at this computer only: a phone cannot open them.
+            "only_works_on_this_computer": base_url_is_local(),
+        },
     }

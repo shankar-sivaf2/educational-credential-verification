@@ -1,12 +1,14 @@
 import { useState } from "react";
 import CertificateCard from "../components/CertificateCard";
-import { errorMessage } from "../services/api";
+import { downloadFile, errorMessage } from "../services/api";
 import * as verificationService from "../services/verificationService";
 
 export default function StudentRecordsPage() {
   const [studentId, setStudentId] = useState("");
   const [accessCode, setAccessCode] = useState("");
   const [records, setRecords] = useState(null);
+  const [token, setToken] = useState(""); // short-lived student session, kept in memory only
+  const [pdfBusyId, setPdfBusyId] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -17,12 +19,28 @@ export default function StudentRecordsPage() {
     try {
       const data = await verificationService.studentRecords(studentId.trim(), accessCode.trim());
       setRecords(data.records);
+      setToken(data.access_token);
       setAccessCode(""); // do not keep the code in the form after use
     } catch (err) {
       setRecords(null);
+      setToken("");
       setError(errorMessage(err));
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function handlePdf(certificateId) {
+    setPdfBusyId(certificateId);
+    setError("");
+    try {
+      const blob = await verificationService.downloadStudentPdf(token, certificateId);
+      downloadFile(blob, `certificate-${certificateId.replace(/[^A-Za-z0-9_-]/g, "_")}.pdf`, "application/pdf");
+    } catch (err) {
+      // the session lasts a few minutes: after that the student enters the code again
+      setError(err.response?.status === 401 ? "Your session has ended. Enter your access code again." : errorMessage(err));
+    } finally {
+      setPdfBusyId("");
     }
   }
 
@@ -53,7 +71,9 @@ export default function StudentRecordsPage() {
 
       {records && records.map((r) => (
         <CertificateCard key={r.certificate.certificate_id}
-          certificate={r.certificate} pkg={r.package} verifyUrl={r.verify_url} />
+          certificate={r.certificate} pkg={r.package} verifyUrl={r.verify_url}
+          onDownloadPdf={() => handlePdf(r.certificate.certificate_id)}
+          pdfBusy={pdfBusyId === r.certificate.certificate_id} />
       ))}
     </section>
   );

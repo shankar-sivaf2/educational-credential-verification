@@ -1,4 +1,3 @@
-
 """Module 3 tests: creating and retrieving certificate records."""
 from sqlalchemy import select
 
@@ -20,14 +19,14 @@ def test_issue_certificate_returns_package_and_access_code(client, auth_headers,
     assert body["certificate"]["status"] == "REGISTERED"  # confirmed on the (simulated) chain
     assert body["certificate"]["tx_hash"].startswith("0x")
     assert len(body["access_code"]) >= 10
-    assert body["verify_url"].endswith("/verify?cert=CERT-2026-0001")
+    assert body["verify_url"].endswith("/verify?certificate_id=CERT-2026-0001")
 
     package = body["package"]
     assert package["schema"] == "ecv-cert/1"
     assert len(package["salt"]) == 64
 
     # The stored commitment must be reproducible from the package alone.
-    assert body["certificate"]["commitment"] == compute_commitment(package, package["salt"])
+    assert body["certificate"]["commitment"] == compute_commitment(package, package["salt"], package["schema"])
 
 
 def test_retrieve_certificate_by_id(client, auth_headers, sample_payload):
@@ -57,7 +56,6 @@ def test_list_and_filter_certificates(client, auth_headers, sample_payload):
 
     registered = client.get("/api/certificates?status=REGISTERED", headers=auth_headers)
     assert registered.json()["total"] == 2
-
     revoked = client.get("/api/certificates?status=REVOKED", headers=auth_headers)
     assert revoked.json()["total"] == 0
 
@@ -85,7 +83,7 @@ def test_invalid_input_is_rejected(client, auth_headers, sample_payload):
         {**sample_payload, "certificate_id": "ab"},
         {**sample_payload, "student_name": "   "},
         {**sample_payload, "student_name": "Asha\nRaman"},
-        {**sample_payload, "student_name": "Asha\u200bRaman"},  # zero-width character
+        {**sample_payload, "student_name": "Asha​Raman"},  # zero-width character
         {**sample_payload, "student_id": ""},
         {**sample_payload, "degree": "x" * 500},
     ]

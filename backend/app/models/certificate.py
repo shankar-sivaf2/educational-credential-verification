@@ -27,6 +27,12 @@ class Certificate(Base):
     degree: Mapped[str] = mapped_column(String(160))
     department: Mapped[str] = mapped_column(String(160))
     graduation_year: Mapped[int] = mapped_column(Integer)
+    # Fixed two-decimal text such as "85.50" (None only for certificates issued before v2).
+    percentage: Mapped[Optional[str]] = mapped_column(String(6), nullable=True)
+    # Which canonical format the commitment was computed with (see app/crypto/canonical.py).
+    schema_version: Mapped[str] = mapped_column(
+        String(16), default="ecv-cert/1", server_default="ecv-cert/1"
+    )
 
     salt: Mapped[str] = mapped_column(String(64))
     commitment: Mapped[str] = mapped_column(String(66))

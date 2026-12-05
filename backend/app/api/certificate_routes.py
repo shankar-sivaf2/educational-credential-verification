@@ -1,7 +1,6 @@
 from typing import Optional
-from fastapi import APIRouter, Depends, Query, Response
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Response
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_chain, get_current_admin
@@ -15,7 +14,10 @@ from app.schemas.certificate import (
     CertificatePackage,
     IssueResponse,
 )
-from app.services import certificate_service, qr_service
+from app.models.certificate import CertificateStatus
+from app.utils.exceptions import AppError
+from app.services import certificate_service, pdf_service, qr_service
+from app.utils.validators import CERT_ID_PATTERN
 
 router = APIRouter(prefix="/certificates", tags=["certificates"])
 
@@ -48,6 +50,39 @@ def list_certificates(
     return CertificateListResponse(
         items=[CertificateOut.model_validate(r) for r in items], total=total
     )
+
+
+# The two routes below take the ID as a query parameter (not in the path) so IDs containing "/"
+# work. They are declared BEFORE "/{certificate_id}" so "pdf" and "qr.png" are not read as IDs.
+@router.get("/pdf")
+def admin_certificate_pdf(
+    certificate_id: str = Query(pattern=CERT_ID_PATTERN),
+    db: Session = Depends(get_db),
+    admin: AdminUser = Depends(get_current_admin),
+):
+    row = certificate_service.find_public_record(db, certificate_id)
+    if row is None:
+        raise AppError(404, "NOT_FOUND", f"No registered certificate '{certificate_id}'.")
+    pdf = pdf_service.render_certificate_pdf(
+        row, certificate_service.verify_url(row.certificate_id), revoked=row.status == CertificateStatus.REVOKED
+    )
+    safe = "".join(ch if ch.isalnum() or ch in "-_" else "_" for ch in row.certificate_id)
+    return Response(
+        content=pdf,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="certificate-{safe}.pdf"', "Cache-Control": "no-store"},
+    )
+
+
+@router.get("/qr.png")
+def certificate_qr_by_query(
+    certificate_id: str = Query(pattern=CERT_ID_PATTERN),
+    db: Session = Depends(get_db),
+    admin: AdminUser = Depends(get_current_admin),
+):
+    row = certificate_service.get_certificate(db, certificate_id)
+    png = qr_service.make_qr_png(certificate_service.verify_url(row.certificate_id))
+    return Response(content=png, media_type="image/png")
 
 
 @router.get("/{certificate_id}", response_model=CertificateOut)

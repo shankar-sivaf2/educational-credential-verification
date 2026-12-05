@@ -40,7 +40,7 @@ def test_issue_registers_commitment_on_chain(client, auth_headers, sample_payloa
     assert onchain.exists
     assert onchain.commitment == cert["commitment"]
     package = resp.json()["package"]
-    assert onchain.commitment == compute_commitment(package, package["salt"])
+    assert onchain.commitment == compute_commitment(package, package["salt"], package["schema"])
 
 
 def test_chain_holds_no_personal_data(client, auth_headers, sample_payload, chain):

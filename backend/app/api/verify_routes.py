@@ -1,5 +1,5 @@
 """Public verification endpoints (no login: employers are not account holders)."""
-from fastapi import APIRouter, Depends, File, Path, UploadFile
+from fastapi import APIRouter, Depends, File, Path, Query, UploadFile
 from pydantic import ValidationError
 from sqlalchemy.orm import Session
 
@@ -8,7 +8,8 @@ from app.blockchain.contract_service import ChainClient
 from app.core.database import get_db
 from app.schemas.certificate import CertificatePackage
 from app.schemas.verification import StatusLookupResult, VerificationResult
-from app.services import audit_service, verification_service
+from app.services import audit_service, certificate_service, verification_service
+from app.utils.validators import CERT_ID_PATTERN
 from app.utils.exceptions import AppError
 from app.utils.file_utils import read_json_upload
 
@@ -47,6 +48,26 @@ def verify_certificate_file(
         )
         raise AppError(422, "INVALID_CERTIFICATE_FILE", f"Not a valid certificate file ({problems}).") from exc
     return _verify_and_audit(db, chain, package)
+
+
+@router.get("/certificate", response_model=VerificationResult)
+def verify_by_certificate_id(
+    certificate_id: str = Query(pattern=CERT_ID_PATTERN, description="e.g. CERT-2026-8001"),
+    db: Session = Depends(get_db),
+    chain: ChainClient = Depends(get_chain),
+):
+    """Public verification by certificate ID. This is what the QR code and the shareable link open.
+
+    The institution's stored record is re-hashed and compared with the blockchain, so the
+    answer is a real integrity check, not just 'this ID exists'.
+    """
+    row = certificate_service.find_public_record(db, certificate_id)
+    if row is None:
+        result = verification_service.verify_unlisted(chain, certificate_id)
+    else:
+        result = verification_service.verify_record(chain, row)
+    audit_service.log_event(db, "VERIFY", result.status.value, "anonymous", certificate_id, "by id")
+    return result
 
 
 @router.get("/status/{certificate_id}", response_model=StatusLookupResult)
